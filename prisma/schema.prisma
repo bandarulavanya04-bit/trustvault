@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum DocumentStatus {
+  ACTIVE
+  DELETED
+}
+
+enum Permission {
+  VIEW
+  DOWNLOAD
+}
+
+enum AuditAction {
+  LOGIN
+  UPLOAD
+  SHARE
+  REVOKE
+  VIEW
+  DOWNLOAD
+  DELETE
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  passwordHash String
+  role         Role          @default(USER)
+  createdAt    DateTime      @default(now())
+  sessions     Session[]
+  documents    Document[]    @relation("OwnedDocuments")
+  grants       AccessGrant[] @relation("ReceivedGrants")
+  createdGrants AccessGrant[] @relation("CreatedGrants")
+  auditEvents  AuditEvent[]  @relation("AuditActor")
+  targets      AuditEvent[]  @relation("AuditTarget")
+}
+
+model Session {
+  id         String   @id @default(uuid())
+  tokenHash  String   @unique
+  userId     String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Document {
+  id           String        @id @default(uuid())
+  ownerId      String
+  originalName String
+  displayName  String
+  mimeType     String
+  size         Int
+  storageKey   String        @unique
+  checksum     String?
+  status       DocumentStatus @default(ACTIVE)
+  createdAt    DateTime      @default(now())
+  owner        User          @relation("OwnedDocuments", fields: [ownerId], references: [id], onDelete: Restrict)
+  grants       AccessGrant[]
+  auditEvents  AuditEvent[]
+  @@index([ownerId])
+  @@index([status])
+}
+
+model AccessGrant {
+  id          String     @id @default(uuid())
+  documentId  String
+  recipientId String
+  permission  Permission
+  createdById String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  document    Document   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  recipient   User       @relation("ReceivedGrants", fields: [recipientId], references: [id], onDelete: Cascade)
+  createdBy   User       @relation("CreatedGrants", fields: [createdById], references: [id], onDelete: Restrict)
+  @@unique([documentId, recipientId])
+  @@index([recipientId])
+  @@index([documentId])
+}
+
+model AuditEvent {
+  id          String      @id @default(uuid())
+  actorId     String
+  action      AuditAction
+  documentId  String?
+  targetUserId String?
+  permission  Permission?
+  occurredAt  DateTime    @default(now())
+  requestId   String
+  ipAddress   String?
+  userAgent   String?
+  previousHash String
+  entryHash   String
+  actor       User        @relation("AuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  targetUser  User?       @relation("AuditTarget", fields: [targetUserId], references: [id], onDelete: Restrict)
+  document    Document?   @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  @@index([documentId])
+  @@index([actorId])
+  @@index([occurredAt])
+}
+
+model AuditChainHead {
+  id           Int      @id @default(1)
+  previousHash String
+  updatedAt    DateTime @updatedAt
+}

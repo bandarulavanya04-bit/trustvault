@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: trustvault
+      POSTGRES_USER: trustvault
+      POSTGRES_PASSWORD: trustvault
+    ports:
+      - "5432:5432"
+    volumes:
+      - trustvault-db:/var/lib/postgresql/data
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://trustvault:trustvault@db:5432/trustvault
+      STORAGE_DIR: /app/private-files
+      NODE_ENV: production
+    volumes:
+      - trustvault-files:/app/private-files
+    depends_on:
+      - db
+volumes:
+  trustvault-db:
+  trustvault-files:
