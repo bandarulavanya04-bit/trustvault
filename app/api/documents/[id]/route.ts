@@ -1,12 +1,10 @@
 import { NextRequest } from "next/server";
-import fs from "fs/promises";
-import path from "path";
-import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, requestMetadata } from "@/lib/auth";
 import { appendAudit } from "@/lib/audit";
 import { canManage, canReadMetadata } from "@/lib/policy";
 import { forbidden, json, notFound, validateStateRequest } from "@/lib/http";
+import { removeStoredDocument } from "@/lib/storage-server";
 
 export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
@@ -39,6 +37,11 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     await tx.document.update({ where: { id }, data: { status: "DELETED" } });
     await appendAudit(tx, { actorId: user.id, action: "DELETE", documentId: id, requestId: meta.requestId, ipAddress: meta.ipAddress, userAgent: meta.userAgent });
   });
-  await fs.unlink(path.join(path.resolve(process.env.STORAGE_DIR || "./private-files"), document.storageKey)).catch(() => undefined);
+  try {
+    await removeStoredDocument(document.storageKey);
+  } catch (error) {
+    console.error("Document was deleted but private storage cleanup failed", error);
+    return json({ error: "Document was deleted, but storage cleanup failed" }, 503);
+  }
   return json({ ok: true });
 }

@@ -14,20 +14,31 @@ npm run db:seed
 npm run dev
 ```
 
-Full Docker stack:
+Before running locally, replace the Supabase placeholders in `.env`. The app uses a private Supabase Storage bucket for document files; the bucket is created automatically on the first upload.
+
+Run the app and database with Docker:
 
 ```bash
 docker compose up --build
 ```
 
-## Deploy on Render
+## Free deployment on Vercel and Supabase
 
-1. In Render, choose **New > Blueprint** and connect this GitHub repository.
-2. Review the services and estimated charges before deploying.
-3. Deploy the Blueprint from `render.yaml`. It creates a web service, PostgreSQL database, and persistent private file disk.
-4. Open the deployed URL and create an account.
+1. Create a Supabase project on the Free plan. In **Connect**, copy the Transaction pooler URL for `DATABASE_URL` and the Session pooler URL for `DIRECT_URL`. Add `pgbouncer=true&connection_limit=1` to the transaction URL query (use `&` if it already has a query).
+2. From Supabase **Project Settings > API Keys**, copy the project URL, the public/anon key, and the secret/service-role key.
+3. Import this GitHub repository into a Vercel Hobby project.
+4. Add these environment variables to Vercel:
+   - `DATABASE_URL`
+   - `DIRECT_URL`
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+5. Deploy. The `vercel-build` command runs Prisma migrations. The private document bucket is created on the first upload.
+6. Open the deployed URL and create an account.
 
-The web service and persistent disk require paid resources. Free Render Postgres expires after 30 days and is not suitable for keeping this app's data.
+Do not put the Supabase service-role key in a `NEXT_PUBLIC_` variable or share it in chat. Vercel Hobby and Supabase Free do not require a paid plan. If either service asks for payment details during setup, stop rather than entering them.
+
+Free-tier limits apply: Supabase provides up to 500 MB of database space and 1 GB of file storage, and may pause projects after a week without activity. Free plans have limited backups and availability, so do not use this deployment for important or highly sensitive documents.
 
 The local seed script creates demo accounts with the password `Demo-Password-123!`. Use it for local testing only; do not run the seed script on a public production deployment.
 

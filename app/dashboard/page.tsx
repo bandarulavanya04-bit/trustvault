@@ -1,8 +1,51 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { DOCUMENTS_BUCKET } from "@/lib/storage-config";
+import { getBrowserStorageClient } from "@/lib/storage-browser";
 
 type DocumentItem = { id: string; displayName: string; mimeType: string; size: number; permission?: string };
+
+async function responseError(response: Response, fallback: string) {
+  try {
+    const body: unknown = await response.json();
+    if (
+      typeof body === "object" &&
+      body !== null &&
+      "error" in body &&
+      typeof body.error === "string"
+    ) {
+      return body.error;
+    }
+  } catch {
+    return fallback;
+  }
+  return fallback;
+}
+
+function isUploadPreparation(value: unknown): value is { id: string; storageKey: string; token: string } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "string" &&
+    "storageKey" in value &&
+    typeof value.storageKey === "string" &&
+    "token" in value &&
+    typeof value.token === "string"
+  );
+}
+
+async function cancelPendingUpload(id: string) {
+  try {
+    const response = await fetch(`/api/documents/${id}/upload`, { method: "DELETE" });
+    if (!response.ok) {
+      console.error("Unable to cancel document upload", await responseError(response, "Cleanup failed"));
+    }
+  } catch (error) {
+    console.error("Unable to reach the upload cleanup endpoint", error);
+  }
+}
 
 export default function Dashboard() {
   const [user, setUser] = useState<{ email: string; role: string } | null>(null);
@@ -43,8 +86,70 @@ export default function Dashboard() {
 
   async function upload(form: FormData) {
     setError("");
-    const response = await fetch("/api/documents", { method: "POST", body: form });
-    if (!response.ok) { setError((await response.json()).error || "Upload failed"); return; }
+    const file = form.get("file");
+    if (!(file instanceof File)) { setError("Select a file to upload"); return; }
+
+    let response: Response;
+    try {
+      response = await fetch("/api/documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          originalName: file.name,
+          displayName: form.get("displayName"),
+          mimeType: file.type,
+          size: file.size,
+        }),
+      });
+    } catch {
+      setError("Unable to start the upload. Check your connection and try again.");
+      return;
+    }
+    if (!response.ok) { setError(await responseError(response, "Unable to start the upload")); return; }
+
+    const preparation: unknown = await response.json().catch(() => null);
+    if (!isUploadPreparation(preparation)) {
+      setError("The server returned an invalid upload response");
+      return;
+    }
+
+    try {
+      const { error: uploadError } = await getBrowserStorageClient()
+        .storage
+        .from(DOCUMENTS_BUCKET)
+        .uploadToSignedUrl(preparation.storageKey, preparation.token, file, { contentType: file.type });
+      if (uploadError) throw uploadError;
+    } catch (uploadError) {
+      await cancelPendingUpload(preparation.id);
+      setError(uploadError instanceof Error ? uploadError.message : "Unable to upload the document");
+      return;
+    }
+
+    let completion: Response;
+    try {
+      completion = await fetch(`/api/documents/${preparation.id}/finalize`, { method: "POST" });
+    } catch {
+      try {
+        const status = await fetch(`/api/documents/${preparation.id}`);
+        if (status.ok) {
+          setUploadOpen(false);
+          await load();
+          return;
+        }
+      } catch (error) {
+        console.error("Unable to confirm document upload status", error);
+      }
+      setError("The upload may have completed. Refresh the document list before trying again.");
+      await load();
+      return;
+    }
+    if (!completion.ok) {
+      const message = await responseError(completion, "Unable to finish the upload");
+      await cancelPendingUpload(preparation.id);
+      setError(message);
+      return;
+    }
+
     setUploadOpen(false);
     await load();
   }

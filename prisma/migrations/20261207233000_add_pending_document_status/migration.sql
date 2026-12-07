@@ -1,0 +1,2 @@
+ALTER TYPE "DocumentStatus" ADD VALUE 'PENDING';
+ALTER TYPE "DocumentStatus" ADD VALUE 'CANCELLED';

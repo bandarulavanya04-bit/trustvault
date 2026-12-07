@@ -10,17 +10,21 @@ services:
     volumes:
       - trustvault-db:/var/lib/postgresql/data
   app:
-    build: .
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
     ports:
       - "3000:3000"
     environment:
       DATABASE_URL: postgresql://trustvault:trustvault@db:5432/trustvault
-      STORAGE_DIR: /app/private-files
+      DIRECT_URL: postgresql://trustvault:trustvault@db:5432/trustvault
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
       NODE_ENV: production
-    volumes:
-      - trustvault-files:/app/private-files
     depends_on:
       - db
 volumes:
   trustvault-db:
-  trustvault-files:

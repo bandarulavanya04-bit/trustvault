@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import fs from "fs/promises";
-import path from "path";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, requestMetadata } from "@/lib/auth";
 import { appendAudit } from "@/lib/audit";
 import { canDownload } from "@/lib/policy";
 import { json, notFound } from "@/lib/http";
+import { readStoredDocument } from "@/lib/storage-server";
 
 function safeFilename(name: string) {
   return name.replace(/[^\x20-\x7E]/g, "_").replace(/["\\]/g, "_");
@@ -21,9 +20,10 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
   if (!canDownload(user, document, grant)) return notFound();
   let bytes: Buffer;
   try {
-    bytes = await fs.readFile(path.join(path.resolve(process.env.STORAGE_DIR || "./private-files"), document.storageKey));
-  } catch {
-    return json({ error: "Document unavailable" }, 404);
+    bytes = (await readStoredDocument(document.storageKey)).bytes;
+  } catch (error) {
+    console.error("Unable to read document for download", error);
+    return json({ error: "Document storage is unavailable" }, 503);
   }
   const meta = await requestMetadata();
   await prisma.$transaction(async (tx) => appendAudit(tx, {

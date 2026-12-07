@@ -3,7 +3,8 @@ import { canDownload, canReadMetadata, canView, canManage } from "../lib/policy"
 import type { User, Document, AccessGrant } from "@prisma/client";
 
 const user = (id: string, role: "USER" | "ADMIN" = "USER") => ({ id, role } as User);
-const document = (ownerId: string) => ({ id: "doc", ownerId, status: "ACTIVE" } as Document);
+const document = (ownerId: string, status: "ACTIVE" | "PENDING" = "ACTIVE") =>
+  ({ id: "doc", ownerId, status } as Document);
 const grant = (recipientId: string, permission: "VIEW" | "DOWNLOAD") =>
   ({ documentId: "doc", recipientId, permission } as AccessGrant);
 
@@ -36,5 +37,14 @@ describe("document authorization", () => {
     expect(canManage(user("a"), document("a"))).toBe(true);
     expect(canManage(user("admin", "ADMIN"), document("a"))).toBe(true);
     expect(canManage(user("b"), document("a"))).toBe(false);
+  });
+
+  it("keeps pending uploads hidden and unmanageable until finalized", () => {
+    const owner = user("a");
+    const pending = document("a", "PENDING");
+    expect(canReadMetadata(owner, pending)).toBe(false);
+    expect(canView(owner, pending)).toBe(false);
+    expect(canDownload(owner, pending)).toBe(false);
+    expect(canManage(owner, pending)).toBe(false);
   });
 });
