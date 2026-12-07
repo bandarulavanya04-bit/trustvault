@@ -9,6 +9,7 @@ export default function Dashboard() {
   const [tab, setTab] = useState<"owned" | "shared">("owned");
   const [docs, setDocs] = useState<DocumentItem[]>([]);
   const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [uploadOpen, setUploadOpen] = useState(false);
   const [shareId, setShareId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -75,7 +76,7 @@ export default function Dashboard() {
         <div className="brand">TrustVault</div>
         <nav>
           <a href="/">Brief</a>
-          {user ? <button onClick={logout}>Log out</button> : <button onClick={() => setAuthOpen(true)}>Sign in</button>}
+          {user ? <button onClick={logout}>Log out</button> : <button onClick={() => { setAuthMode("login"); setAuthOpen(true); }}>Sign in</button>}
         </nav>
       </header>
       <main className="dashboard">
@@ -108,12 +109,18 @@ export default function Dashboard() {
 
       {authOpen && (
         <div className="modal-backdrop" role="presentation">
-          <form className="modal" onSubmit={(e) => { e.preventDefault(); auth("login", new FormData(e.currentTarget)); }}>
-            <h2>Welcome to TrustVault</h2>
+          <form className="modal" onSubmit={(e) => { e.preventDefault(); auth(authMode, new FormData(e.currentTarget)); }}>
+            <h2>{authMode === "signup" ? "Create your account" : "Welcome to TrustVault"}</h2>
             <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" required /></div>
-            <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" minLength={12} required /></div>
+            <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" minLength={authMode === "signup" ? 12 : 1} required /></div>
             {error && <div className="error">{error}</div>}
-            <div className="modal-actions"><button type="button" onClick={() => setAuthOpen(false)}>Cancel</button><button type="submit" className="primary">Sign in</button></div>
+            <div className="modal-actions">
+              <button type="button" onClick={() => setAuthOpen(false)}>Cancel</button>
+              <button type="button" onClick={() => { setError(""); setAuthMode(authMode === "login" ? "signup" : "login"); }}>
+                {authMode === "signup" ? "Sign in instead" : "Create account"}
+              </button>
+              <button type="submit" className="primary">{authMode === "signup" ? "Sign up" : "Sign in"}</button>
+            </div>
           </form>
         </div>
       )}

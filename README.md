@@ -20,7 +20,16 @@ Full Docker stack:
 docker compose up --build
 ```
 
-Demo password: `Demo-Password-123!`
+## Deploy on Render
+
+1. In Render, choose **New > Blueprint** and connect this GitHub repository.
+2. Review the services and estimated charges before deploying.
+3. Deploy the Blueprint from `render.yaml`. It creates a web service, PostgreSQL database, and persistent private file disk.
+4. Open the deployed URL and create an account.
+
+The web service and persistent disk require paid resources. Free Render Postgres expires after 30 days and is not suitable for keeping this app's data.
+
+The local seed script creates demo accounts with the password `Demo-Password-123!`. Use it for local testing only; do not run the seed script on a public production deployment.
 
 ## Commands
 
