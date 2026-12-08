@@ -5,6 +5,7 @@ import { DOCUMENTS_BUCKET } from "@/lib/storage-config";
 import { getBrowserStorageClient } from "@/lib/storage-browser";
 
 type DocumentItem = { id: string; displayName: string; mimeType: string; size: number; permission?: string };
+type ShareItem = { recipientId: string; email: string; permission: "VIEW" | "DOWNLOAD" };
 
 async function responseError(response: Response, fallback: string) {
   try {
@@ -36,6 +37,22 @@ function isUploadPreparation(value: unknown): value is { id: string; storageKey:
   );
 }
 
+function isShareItemList(value: unknown): value is ShareItem[] {
+  return (
+    Array.isArray(value) &&
+    value.every((item) =>
+      typeof item === "object" &&
+      item !== null &&
+      "recipientId" in item &&
+      typeof item.recipientId === "string" &&
+      "email" in item &&
+      typeof item.email === "string" &&
+      "permission" in item &&
+      (item.permission === "VIEW" || item.permission === "DOWNLOAD")
+    )
+  );
+}
+
 async function cancelPendingUpload(id: string) {
   try {
     const response = await fetch(`/api/documents/${id}/upload`, { method: "DELETE" });
@@ -55,6 +72,11 @@ export default function Dashboard() {
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [uploadOpen, setUploadOpen] = useState(false);
   const [shareId, setShareId] = useState<string | null>(null);
+  const [revokeId, setRevokeId] = useState<string | null>(null);
+  const [shares, setShares] = useState<ShareItem[]>([]);
+  const [sharesLoading, setSharesLoading] = useState(false);
+  const [revokingRecipientId, setRevokingRecipientId] = useState<string | null>(null);
+  const [revokeError, setRevokeError] = useState("");
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -166,8 +188,45 @@ export default function Dashboard() {
     setShareId(null);
   }
 
+  async function openRevoke(documentId: string) {
+    setRevokeId(documentId);
+    setShares([]);
+    setRevokeError("");
+    setSharesLoading(true);
+    try {
+      const response = await fetch(`/api/documents/${documentId}/shares`);
+      if (!response.ok) {
+        setRevokeError(await responseError(response, "Unable to load document access"));
+        return;
+      }
+      const result: unknown = await response.json().catch(() => null);
+      if (!isShareItemList(result)) {
+        setRevokeError("The server returned invalid sharing details");
+        return;
+      }
+      setShares(result);
+    } catch {
+      setRevokeError("Unable to load document access. Check your connection and try again.");
+    } finally {
+      setSharesLoading(false);
+    }
+  }
+
   async function revoke(documentId: string, recipientId: string) {
-    await fetch(`/api/documents/${documentId}/shares/${recipientId}`, { method: "DELETE" });
+    setRevokeError("");
+    setRevokingRecipientId(recipientId);
+    try {
+      const response = await fetch(`/api/documents/${documentId}/shares/${recipientId}`, { method: "DELETE" });
+      if (!response.ok) {
+        setRevokeError(await responseError(response, "Unable to revoke access"));
+        return;
+      }
+      setShares((current) => current.filter((grant) => grant.recipientId !== recipientId));
+    } catch {
+      setRevokeError("Unable to revoke access. Check your connection and try again.");
+    } finally {
+      setRevokingRecipientId(null);
+    }
   }
 
   async function logout() {
@@ -205,7 +264,7 @@ export default function Dashboard() {
                   <a href={`/api/documents/${doc.id}/view`} target="_blank">View</a>
                   {tab === "owned" || doc.permission === "DOWNLOAD" ? <a href={`/api/documents/${doc.id}/download`}>Download</a> : null}
                   {tab === "owned" && <button onClick={() => setShareId(doc.id)}>Share</button>}
-                  {tab === "owned" && <button onClick={() => revoke(doc.id, prompt("Recipient user ID") || "")}>Revoke</button>}
+                  {tab === "owned" && <button onClick={() => openRevoke(doc.id)}>Revoke</button>}
                 </div>
               </article>
             ))}
@@ -249,6 +308,31 @@ export default function Dashboard() {
             {error && <div className="error">{error}</div>}
             <div className="modal-actions"><button type="button" onClick={() => setShareId(null)}>Cancel</button><button type="submit" className="primary">Share</button></div>
           </form>
+        </div>
+      )}
+      {revokeId && (
+        <div className="modal-backdrop" role="presentation">
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="revoke-heading">
+            <h2 id="revoke-heading">Manage document access</h2>
+            {sharesLoading ? <div>Loading shared users…</div> :
+              shares.length === 0 ? <div className="empty">No one else has access to this document.</div> :
+                shares.map((grant) => (
+                  <div className="actions" key={grant.recipientId} style={{ alignItems: "center", justifyContent: "space-between" }}>
+                    <span>{grant.email} · {grant.permission}</span>
+                    <button
+                      type="button"
+                      disabled={revokingRecipientId === grant.recipientId}
+                      onClick={() => revoke(revokeId, grant.recipientId)}
+                    >
+                      {revokingRecipientId === grant.recipientId ? "Revoking…" : "Revoke"}
+                    </button>
+                  </div>
+                ))}
+            {revokeError && <div className="error" role="alert">{revokeError}</div>}
+            <div className="modal-actions">
+              <button type="button" onClick={() => setRevokeId(null)}>Close</button>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -11,6 +11,30 @@ const schema = z.object({
   permission: z.enum(["VIEW", "DOWNLOAD"]),
 });
 
+export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const { id } = await context.params;
+  const user = await getCurrentUser();
+  if (!user) return json({ error: "Unauthorized" }, 401);
+  const document = await prisma.document.findUnique({ where: { id } });
+  if (!document || document.status !== "ACTIVE") return notFound();
+  if (!canManage(user, document)) return forbidden();
+
+  const grants = await prisma.accessGrant.findMany({
+    where: { documentId: id },
+    select: {
+      recipientId: true,
+      permission: true,
+      recipient: { select: { email: true } },
+    },
+    orderBy: { createdAt: "asc" },
+  });
+  return json(grants.map((grant) => ({
+    recipientId: grant.recipientId,
+    email: grant.recipient.email,
+    permission: grant.permission,
+  })));
+}
+
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if (!validateStateRequest(request)) return json({ error: "Invalid request" }, 403);
   const { id } = await context.params;
