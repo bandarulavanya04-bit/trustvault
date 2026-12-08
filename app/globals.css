@@ -40,4 +40,5 @@ body { background: #0d1631; color: #f7f8fd; font-family: Arial, Helvetica, sans-
 .modal-actions button { height: 40px; border-radius: 8px; border: 1px solid #ccd5e5; background: white; padding: 0 14px; cursor: pointer; }
 .modal-actions .primary { border: 0; background: #315eff; color: white; }
 .error { color: #b42318; font-size: 13px; }
+.success { color: #067647; font-size: 13px; margin: 12px 0; }
 @media (max-width:800px) { .brief h1 { font-size:36px; } .brief p,.brief ol { font-size:17px; } .cards { grid-template-columns:1fr; } .topbar { padding:0 16px; } .dashboard { padding:24px 16px; } }

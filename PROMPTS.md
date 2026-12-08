@@ -40,3 +40,10 @@ This log was reconstructed on 2026-12-08 from the actual conversation and GitHub
 - **What the AI first got wrong:** It initially interpreted “Unable to create account” as evidence that the email already existed. That was a guess, not a diagnosis. The Vercel runtime logs later showed Prisma errors saying prepared statements already existed or did not exist through the Supabase transaction pooler.
 - **What I did instead:** I used the runtime logs, not the generic UI text, to identify the pooler configuration issue; I updated the database connection configuration and rotated the database password after accidentally exposing the old connection string. I still need to confirm the latest deployment works by testing sign-in and uploads again.
 - **Related commit:** [Use private Supabase storage](https://github.com/bandarulavanya04-bit/trustvault/commit/99d60c9aee3b04ee70fb26d84707a70224c731d1)
+
+## 2026-12-09 — Making document actions clear
+
+- **What I asked:** Why revoking a recipient's access was not working, and requested clear responses when sharing, uploading, or revoking.
+- **What was wrong:** The dashboard asked the owner to provide a raw recipient ID, which is not visible in the normal sharing flow, and ignored the DELETE response. Upload and sharing success were also not clearly confirmed to the user.
+- **What I did instead:** I added an owner/admin-authorized endpoint to list current recipients, changed the dashboard to show their email and permission with a revoke button, and added visible success/error messages for sharing, uploading, and revoking. The server-side revoke handler still checks ownership and writes the REVOKE audit event. The live two-account check is still needed to confirm that the recipient's old view/download URLs fail immediately after revocation.
+- **Related commit:** [Fix document access revocation flow](https://github.com/bandarulavanya04-bit/trustvault/commit/70bf6f89429c9a8a67758324da6c384be910acf8)
