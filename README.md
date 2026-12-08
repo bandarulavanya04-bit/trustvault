@@ -78,6 +78,8 @@ Database hash-chain verification detects database edits by ordinary roles and do
 
 Already delivered bytes cannot be revoked from a recipient's device. Revocation only applies to future application requests.
 
+See [THREATS.md](./THREATS.md) for the threat model and verification plan, and [PROMPTS.md](./PROMPTS.md) for the AI prompt log.
+
 ## Threat model
 
 - **IDOR/BOLA:** IDs are opaque but not authorization; centralized policy functions check each request.
